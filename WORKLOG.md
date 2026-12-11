@@ -10,19 +10,21 @@ git commit -m "Update work log: <what you did>"
 git push
 ```
 
-## Schedule – 4 weekly sprints (planned)
+## Schedule – 4 sprints (planned)
 
-About 12–14 hours a week, roughly 2 hours a day. Dates are targets; move them if needed, but log real hours.
+**Deadline: before 7 Jan 2027.** Finish by 5 Jan, submit on **6 Jan** (one spare day).
+About 12–14 hours a week, roughly 2 hours a day. Dates are targets; log real hours only.
 
 | Sprint | Dates | Tasks (issue #) | Planned hours |
 |--------|-------|-----------------|--------------:|
-| Week 1 – Design & foundations | 14–20 Dec 2026 | #1 Analyse brief, #2 UML class diagram, #3 Sequence diagram(s), #4 Models & interfaces, #6 TXT logging | 13 |
-| Week 2 – Core features | 21–27 Dec 2026 | #5 JSON persistence, #7 Create/update/delete, #10 Console menu & validation | 12 |
-| Week 3 – Algorithms, reports & tests | 28 Dec 2026 – 3 Jan 2027 | #8 Search, #9 Sorting, #11 Report export, #12 Unit tests | 14 |
-| Week 4 – Reflection, docs & screencast | 4–10 Jan 2027 | #13 Debugging reflection, #14 README, #16 Design document, #17 Screencast, #15 Board/GitHub upkeep | 11 |
+| Week 1 – Design & foundations | 12–18 Dec 2026 | #1 Analyse brief, #2 UML class diagram, #3 Sequence diagram(s), #4 Models & interfaces, #6 TXT logging | 13 |
+| Week 2 – Core features | 19–25 Dec 2026 | #5 JSON persistence, #7 Create/update/delete, #10 Console menu & validation | 12 |
+| Week 3 – Algorithms, reports & tests | 26 Dec 2026 – 1 Jan 2027 | #8 Search, #9 Sorting, #11 Report export, #12 Unit tests | 14 |
+| Week 4 – Reflection, docs & screencast | 2–5 Jan 2027 | #13 Debugging reflection, #14 README, #16 Design document, #17 Screencast, #15 Board/GitHub upkeep | 11 |
+| **Submit on Canvas** | **6 Jan 2027** | Zip solution, design document, MP4 screencast, academic declaration | |
 | **Total** | | | **50** |
 
-Week 2 includes Christmas; shift days as needed.
+Week 2 includes Christmas, and Week 4 is only 4 days (about 3 hours a day), so work ahead where you can.
 
 ## Session log
 
