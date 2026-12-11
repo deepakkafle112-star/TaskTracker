@@ -10,6 +10,20 @@ git commit -m "Update work log: <what you did>"
 git push
 ```
 
+## Schedule – 4 weekly sprints (planned)
+
+About 12–14 hours a week, roughly 2 hours a day. Dates are targets; move them if needed, but log real hours.
+
+| Sprint | Dates | Tasks (issue #) | Planned hours |
+|--------|-------|-----------------|--------------:|
+| Week 1 – Design & foundations | 14–20 Dec 2026 | #1 Analyse brief, #2 UML class diagram, #3 Sequence diagram(s), #4 Models & interfaces, #6 TXT logging | 13 |
+| Week 2 – Core features | 21–27 Dec 2026 | #5 JSON persistence, #7 Create/update/delete, #10 Console menu & validation | 12 |
+| Week 3 – Algorithms, reports & tests | 28 Dec 2026 – 3 Jan 2027 | #8 Search, #9 Sorting, #11 Report export, #12 Unit tests | 14 |
+| Week 4 – Reflection, docs & screencast | 4–10 Jan 2027 | #13 Debugging reflection, #14 README, #16 Design document, #17 Screencast, #15 Board/GitHub upkeep | 11 |
+| **Total** | | | **50** |
+
+Week 2 includes Christmas; shift days as needed.
+
 ## Session log
 
 | Date       | Hours | Issue | What I did | Evidence (commit / screenshot) |
