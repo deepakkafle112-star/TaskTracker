@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="TaskTracker.Tests/TaskTracker.Tests.csproj" />
-  <Project Path="TaskTracker/TaskTracker.csproj" />
-</Solution>

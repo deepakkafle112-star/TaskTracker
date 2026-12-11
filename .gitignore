@@ -4,3 +4,9 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 *.xml
+# IDE and OS files
+.idea/
+.vs/
+*.user
+.DS_Store
+TestResults/
