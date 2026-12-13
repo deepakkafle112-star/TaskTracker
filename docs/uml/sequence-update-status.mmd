@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor User
+    participant Menu as ConsoleMenu
+    participant Service as TaskService
+    participant Sort as SortingAlgorithms
+    participant Search as SearchAlgorithms
+    participant Task as TaskItem
+    participant Logger as FileLogger
+    participant Store as JsonFileDataStore
+
+    User->>Menu: "3. Update task status", enters TSK-0011
+    Menu->>Service: GetById("TSK-0011")
+    Service->>Sort: MergeSort(tasks, ById)
+    Sort-->>Service: tasks sorted by ID
+    Service->>Search: BinarySearch(sorted, "TSK-0011")
+    alt not found
+        Search-->>Service: -1
+        Service-->>Menu: throw TaskNotFoundException
+        Menu-->>User: "No task found with ID ..."
+    else found
+        Search-->>Service: index
+        Service-->>Menu: task
+        User->>Menu: picks "In progress"
+        Menu->>Service: UpdateStatus(id, InProgress)
+        Service->>Task: ChangeStatus(InProgress, now)
+        Service->>Logger: Info("Status of TSK-0011 changed ...")
+        Service->>Store: Save(all tasks)
+        Menu-->>User: "TSK-0011 is now 'In progress'"
+    end

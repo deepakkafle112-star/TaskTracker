@@ -1,0 +1,252 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>UML</title>
+<style>body{font-family:sans-serif;background:#fff;margin:20px} h2{margin-top:40px}</style></head><body>
+<h1>Task &amp; Project Tracker - UML</h1><h2>class-diagram</h2><pre class="mermaid">
+classDiagram
+    direction TB
+
+    class IEntity {
+        &lt;&lt;interface&gt;&gt;
+        +string Id
+    }
+    class IRepository~T~ {
+        &lt;&lt;interface&gt;&gt;
+        +int Count
+        +Add(T item)
+        +Remove(string id) bool
+        +GetById(string id) T
+        +Exists(string id) bool
+        +GetAll() IReadOnlyList~T~
+        +Clear()
+    }
+    class IDataStore~T~ {
+        &lt;&lt;interface&gt;&gt;
+        +string Location
+        +string LastLoadProblem
+        +Load() IReadOnlyList~T~
+        +Save(IEnumerable~T~ items)
+    }
+    class IAppLogger {
+        &lt;&lt;interface&gt;&gt;
+        +Log(LogLevel level, string message)
+    }
+    class ITaskItemFactory {
+        &lt;&lt;interface&gt;&gt;
+        +Create(string id, TaskDraft draft, DateTime createdAt) TaskItem
+    }
+    class ISortStrategy~T~ {
+        &lt;&lt;interface&gt;&gt;
+        +string Name
+        +string AlgorithmName
+        +Sort(IReadOnlyList~T~ items) List~T~
+    }
+    class IReportExporter {
+        &lt;&lt;interface&gt;&gt;
+        +string FormatName
+        +string FileExtension
+        +Export(TaskReport report, string filePath)
+    }
+
+    class TaskItem {
+        &lt;&lt;abstract&gt;&gt;
+        -string Id
+        -string Title
+        -string Description
+        -DateTime DueDate
+        -Priority Priority
+        -string Assignee
+        -WorkStatus Status
+        -DateTime CreatedAt
+        -DateTime? CompletedAt
+        +TaskKind Kind*
+        +string TypeLabel*
+        +GetExtraDetails()* string
+        +CalculateUrgency(DateTime today) int
+        +ChangeStatus(WorkStatus status, DateTime at)
+        +UpdateDetails(...)
+        +IsOverdue(DateTime today) bool
+        +IsDueWithin(DateTime today, int days) bool
+        +IsValid(out string reason) bool
+    }
+    class StandardTask
+    class BugTask {
+        -int Severity
+        +CalculateUrgency(DateTime today) int
+        +ChangeSeverity(int severity)
+    }
+    class FeatureTask {
+        -int StoryPoints
+    }
+    class Priority {
+        &lt;&lt;enumeration&gt;&gt;
+        Low
+        Medium
+        High
+        Critical
+    }
+    class WorkStatus {
+        &lt;&lt;enumeration&gt;&gt;
+        ToDo
+        InProgress
+        Done
+    }
+
+    class TaskService {
+        -IRepository~TaskItem~ _repository
+        -IDataStore~TaskItem~ _dataStore
+        -IAppLogger _logger
+        -ITaskItemFactory _factory
+        -Func~DateTime~ _clock
+        +bool AutoSave
+        +LoadTasks() int
+        +SaveTasks()
+        +CreateTask(TaskDraft draft) TaskItem
+        +AddTask(TaskItem task)
+        +UpdateStatus(string id, WorkStatus status)
+        +UpdateDetails(string id, ...)
+        +DeleteTask(string id)
+        +FindById(string id) TaskItem
+        +SearchByKeyword(string keyword) List~TaskItem~
+        +GetSortedTasks(ISortStrategy~TaskItem~ s) List~TaskItem~
+        +GetOverdueTasks() List~TaskItem~
+        +GetUpcomingTasks(int days) List~TaskItem~
+        +ExportReport(IReportExporter e, string dir, int days) string
+    }
+    class InMemoryRepository~T~ {
+        -Dictionary~string,T~ _items
+    }
+    class JsonFileDataStore~T~
+    class FileLogger {
+        &lt;&lt;singleton&gt;&gt;
+        +FileLogger Instance$
+    }
+    class TaskItemFactory
+    class DueDateSortStrategy
+    class PrioritySortStrategy
+    class UrgencySortStrategy
+    class TitleSortStrategy
+    class BuiltInDueDateSortStrategy
+    class CsvReportExporter
+    class TextReportExporter
+    class SortingAlgorithms {
+        &lt;&lt;static&gt;&gt;
+        +MergeSort(list, comparison)$ List~T~
+        +InsertionSort(list, comparison)$ List~T~
+        +BuiltInSort(list, comparison)$ List~T~
+    }
+    class SearchAlgorithms {
+        &lt;&lt;static&gt;&gt;
+        +LinearSearch(items, match)$ List~T~
+        +BinarySearch(sorted, key, keySelector)$ int
+    }
+    class ConsoleMenu {
+        -List~MenuCommand~ _commands
+        +Run()
+    }
+    class AppBootstrapper {
+        &lt;&lt;static&gt;&gt;
+        +Build()$ ConsoleMenu
+    }
+
+    IEntity &lt;|.. TaskItem
+    TaskItem &lt;|-- StandardTask
+    TaskItem &lt;|-- BugTask
+    TaskItem &lt;|-- FeatureTask
+    TaskItem --&gt; Priority
+    TaskItem --&gt; WorkStatus
+
+    IRepository &lt;|.. InMemoryRepository
+    IDataStore &lt;|.. JsonFileDataStore
+    IAppLogger &lt;|.. FileLogger
+    ITaskItemFactory &lt;|.. TaskItemFactory
+    ISortStrategy &lt;|.. DueDateSortStrategy
+    ISortStrategy &lt;|.. PrioritySortStrategy
+    ISortStrategy &lt;|.. UrgencySortStrategy
+    ISortStrategy &lt;|.. TitleSortStrategy
+    ISortStrategy &lt;|.. BuiltInDueDateSortStrategy
+    IReportExporter &lt;|.. CsvReportExporter
+    IReportExporter &lt;|.. TextReportExporter
+
+    TaskService o-- IRepository
+    TaskService o-- IDataStore
+    TaskService o-- IAppLogger
+    TaskService o-- ITaskItemFactory
+    TaskService ..&gt; ISortStrategy : uses
+    TaskService ..&gt; IReportExporter : uses
+    TaskService ..&gt; SearchAlgorithms : uses
+    DueDateSortStrategy ..&gt; SortingAlgorithms : uses
+    TaskItemFactory ..&gt; TaskItem : creates
+    ConsoleMenu --&gt; TaskService
+    AppBootstrapper ..&gt; ConsoleMenu : builds
+
+</pre><h2>sequence-create-task</h2><pre class="mermaid">
+sequenceDiagram
+    actor User
+    participant Menu as ConsoleMenu
+    participant Input as ConsoleInput
+    participant Service as TaskService
+    participant Factory as TaskItemFactory
+    participant Repo as InMemoryRepository
+    participant Logger as FileLogger
+    participant Store as JsonFileDataStore
+
+    User-&gt;&gt;Menu: chooses "2. Create a task"
+    Menu-&gt;&gt;Input: ReadEnum, ReadRequired, ReadDate, ...
+    Input--&gt;&gt;Menu: validated values
+    Menu-&gt;&gt;Service: CreateTask(draft)
+    alt due date is in the past
+        Service--&gt;&gt;Menu: throw ArgumentException
+        Menu--&gt;&gt;User: show red error message
+    else valid
+        Service-&gt;&gt;Service: GenerateNextId() -&gt; "TSK-0011"
+        Service-&gt;&gt;Factory: Create(id, draft, now)
+        Factory--&gt;&gt;Service: new BugTask / FeatureTask / StandardTask
+        Service-&gt;&gt;Repo: Add(task)
+        Service-&gt;&gt;Logger: Info("Created bug TSK-0011 ...")
+        Logger-&gt;&gt;Logger: append line to activity_log.txt
+        Service-&gt;&gt;Store: Save(all tasks)
+        Store-&gt;&gt;Store: write tasks.json.tmp, then replace tasks.json
+        Service--&gt;&gt;Menu: task
+        Menu--&gt;&gt;User: "Created TSK-0011" + task details
+    end
+
+</pre><h2>sequence-update-status</h2><pre class="mermaid">
+sequenceDiagram
+    actor User
+    participant Menu as ConsoleMenu
+    participant Service as TaskService
+    participant Sort as SortingAlgorithms
+    participant Search as SearchAlgorithms
+    participant Task as TaskItem
+    participant Logger as FileLogger
+    participant Store as JsonFileDataStore
+
+    User-&gt;&gt;Menu: "3. Update task status", enters TSK-0011
+    Menu-&gt;&gt;Service: GetById("TSK-0011")
+    Service-&gt;&gt;Sort: MergeSort(tasks, ById)
+    Sort--&gt;&gt;Service: tasks sorted by ID
+    Service-&gt;&gt;Search: BinarySearch(sorted, "TSK-0011")
+    alt not found
+        Search--&gt;&gt;Service: -1
+        Service--&gt;&gt;Menu: throw TaskNotFoundException
+        Menu--&gt;&gt;User: "No task found with ID ..."
+    else found
+        Search--&gt;&gt;Service: index
+        Service--&gt;&gt;Menu: task
+        User-&gt;&gt;Menu: picks "In progress"
+        Menu-&gt;&gt;Service: UpdateStatus(id, InProgress)
+        Service-&gt;&gt;Task: ChangeStatus(InProgress, now)
+        Service-&gt;&gt;Logger: Info("Status of TSK-0011 changed ...")
+        Service-&gt;&gt;Store: Save(all tasks)
+        Menu--&gt;&gt;User: "TSK-0011 is now 'In progress'"
+    end
+
+</pre><script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:false, theme:"default"});
+window.results=[];
+for (const el of document.querySelectorAll(".mermaid")) {
+  try { await mermaid.parse(el.textContent); window.results.push("ok"); } catch(e) { window.results.push(String(e)); }
+}
+await mermaid.run();
+window.done=true;
+</script></body></html>
