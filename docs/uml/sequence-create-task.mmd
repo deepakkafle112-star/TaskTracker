@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor User
+    participant Menu as ConsoleMenu
+    participant Input as ConsoleInput
+    participant Service as TaskService
+    participant Factory as TaskItemFactory
+    participant Repo as InMemoryRepository
+    participant Logger as FileLogger
+    participant Store as JsonFileDataStore
+
+    User->>Menu: chooses "2. Create a task"
+    Menu->>Input: ReadEnum, ReadRequired, ReadDate, ...
+    Input-->>Menu: validated values
+    Menu->>Service: CreateTask(draft)
+    alt due date is in the past
+        Service-->>Menu: throw ArgumentException
+        Menu-->>User: show red error message
+    else valid
+        Service->>Service: GenerateNextId() -> "TSK-0011"
+        Service->>Factory: Create(id, draft, now)
+        Factory-->>Service: new BugTask / FeatureTask / StandardTask
+        Service->>Repo: Add(task)
+        Service->>Logger: Info("Created bug TSK-0011 ...")
+        Logger->>Logger: append line to activity_log.txt
+        Service->>Store: Save(all tasks)
+        Store->>Store: write tasks.json.tmp, then replace tasks.json
+        Service-->>Menu: task
+        Menu-->>User: "Created TSK-0011" + task details
+    end
