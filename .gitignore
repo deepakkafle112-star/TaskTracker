@@ -10,3 +10,7 @@ riderModule.iml
 *.user
 .DS_Store
 TestResults/
+
+# App data (created at run time)
+Data/
+Reports/

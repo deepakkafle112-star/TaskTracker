@@ -8,7 +8,9 @@ namespace TaskTracker.Persistence;
 /// <summary>
 /// Saves and loads a list of items as JSON.
 /// Error handling:
-///  - missing or empty file  -> warning logged, empty list returned (first run).
+///  - missing file           -> normal on first run: info logged, empty list returned
+///                              (the file is created on the first save).
+///  - empty file             -> warning logged, empty list returned.
 ///  - malformed JSON         -> the bad file is copied to "*.corrupt-&lt;time&gt;.json" so
 ///                              nothing is lost, an error is logged, empty list returned.
 ///  - disk/permission errors -> wrapped in a DataStoreException for the UI to show.
@@ -50,8 +52,8 @@ public sealed class JsonFileDataStore<T> : IDataStore<T>
 
         if (!File.Exists(_filePath))
         {
-            LastLoadProblem = "No data file was found, so the task list starts empty.";
-            _logger.Warning($"Data file '{_filePath}' not found. Starting with an empty list.");
+            // Not an error: this is the first run. The file is created on the first save.
+            _logger.Info($"Data file '{_filePath}' not found (first run). It will be created when the first task is saved.");
             return Array.Empty<T>();
         }
 
