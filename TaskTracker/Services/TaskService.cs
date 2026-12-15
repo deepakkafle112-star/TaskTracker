@@ -1,0 +1,190 @@
+using TaskTracker.Exceptions;
+using TaskTracker.Interfaces;
+using TaskTracker.Models;
+
+namespace TaskTracker.Services;
+
+/// <summary>
+/// The business logic of the tracker: creating, updating, deleting,
+/// loading and saving tasks, and giving each task a unique ID.
+/// It only depends on interfaces, which are passed in through the constructor
+/// (dependency injection). That is what lets the unit tests swap the real
+/// file storage and logger for in-memory fakes, and fix "today" to a set date.
+/// </summary>
+public sealed class TaskService
+{
+    public const string IdPrefix = "TSK-";
+
+    private readonly IRepository<TaskItem> _repository;
+    private readonly IDataStore<TaskItem> _dataStore;
+    private readonly IAppLogger _logger;
+    private readonly ITaskItemFactory _factory;
+    private readonly Func<DateTime> _clock;
+    private int _nextIdNumber = 1;
+
+    public TaskService(IRepository<TaskItem> repository, IDataStore<TaskItem> dataStore,
+                       IAppLogger logger, ITaskItemFactory factory, Func<DateTime>? clock = null)
+    {
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+        _dataStore = dataStore ?? throw new ArgumentNullException(nameof(dataStore));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _clock = clock ?? (() => DateTime.Now);
+    }
+
+    /// <summary>When true (the default), every change is saved to file straight away.</summary>
+    public bool AutoSave { get; set; } = true;
+
+    public int Count => _repository.Count;
+    public DateTime Today => _clock().Date;
+    public string DataLocation => _dataStore.Location;
+
+    /// <summary>A problem found by the last load (e.g. a corrupt file), or null.</summary>
+    public string? LoadProblem => _dataStore.LastLoadProblem;
+
+    /// <summary>How many records the last LoadTasks() skipped because they were invalid or duplicated.</summary>
+    public int LastLoadSkipped { get; private set; }
+
+    // ------------------------------------------------------------------ persistence
+
+    /// <summary>Replaces the tasks in memory with the ones in the data file.</summary>
+    public int LoadTasks()
+    {
+        IReadOnlyList<TaskItem> loaded = _dataStore.Load();   // throws before anything is cleared
+        _repository.Clear();
+        int skipped = 0;
+
+        foreach (TaskItem task in loaded)
+        {
+            if (!task.IsValid(out string reason))
+            {
+                skipped++;
+                _logger.Warning($"Skipped invalid task '{task.Id}' while loading: {reason}.");
+                continue;
+            }
+            if (_repository.Exists(task.Id))
+            {
+                skipped++;
+                _logger.Warning($"Skipped duplicate task ID '{task.Id}' while loading.");
+                continue;
+            }
+            _repository.Add(task);
+        }
+
+        _nextIdNumber = HighestIdNumber() + 1;
+        LastLoadSkipped = skipped;
+        _logger.Info($"Loaded {_repository.Count} task(s) from '{_dataStore.Location}' ({skipped} skipped).");
+        return _repository.Count;
+    }
+
+    public void SaveTasks()
+    {
+        _dataStore.Save(_repository.GetAll());
+        _logger.Info($"Saved {_repository.Count} task(s) to '{_dataStore.Location}'.");
+    }
+
+
+    // ------------------------------------------------------------------ create / update / delete
+
+    /// <summary>Creates a task with the next free ID (TSK-0001, TSK-0002, ...).</summary>
+    public TaskItem CreateTask(TaskDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (draft.DueDate.Date < Today)
+            throw new ArgumentException("The due date cannot be in the past.", nameof(draft));
+
+        TaskItem task = _factory.Create(GenerateNextId(), draft, _clock());
+        _repository.Add(task);
+        _logger.Info($"Created {task.TypeLabel.ToLowerInvariant()} {task.Id} '{task.Title}' " +
+                     $"(priority {task.Priority}, due {task.DueDate:yyyy-MM-dd}, assignee {task.Assignee}).");
+        SaveIfAutoSave();
+        return task;
+    }
+
+    /// <summary>Adds a task that already has an ID. Rejects duplicate IDs.</summary>
+    public void AddTask(TaskItem task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (_repository.Exists(task.Id))
+        {
+            _logger.Warning($"Rejected duplicate task ID '{task.Id}'.");
+            throw new DuplicateIdException(task.Id);
+        }
+
+        _repository.Add(task);
+        _nextIdNumber = Math.Max(_nextIdNumber, HighestIdNumber() + 1);
+        _logger.Info($"Added task {task.Id} '{task.Title}'.");
+        SaveIfAutoSave();
+    }
+
+    public void UpdateStatus(string id, WorkStatus newStatus)
+    {
+        TaskItem task = GetById(id);
+        WorkStatus oldStatus = task.Status;
+        task.ChangeStatus(newStatus, _clock());
+        _logger.Info($"Status of {task.Id} changed from '{oldStatus.ToDisplayString()}' to '{newStatus.ToDisplayString()}'.");
+        SaveIfAutoSave();
+    }
+
+    /// <summary>Edits a task. Null arguments keep the current value.</summary>
+    public void UpdateDetails(string id, string? title = null, string? description = null,
+                              DateTime? dueDate = null, Priority? priority = null, string? assignee = null)
+    {
+        TaskItem task = GetById(id);
+        task.UpdateDetails(title, description, dueDate, priority, assignee);
+        _logger.Info($"Updated details of {task.Id} '{task.Title}'.");
+        SaveIfAutoSave();
+    }
+
+    public void DeleteTask(string id)
+    {
+        TaskItem task = GetById(id);
+        _repository.Remove(task.Id);
+        _logger.Info($"Deleted task {task.Id} '{task.Title}'.");
+        SaveIfAutoSave();
+    }
+
+    // ------------------------------------------------------------------ look-up
+
+    public IReadOnlyList<TaskItem> GetAllTasks() => _repository.GetAll();
+
+    /// <summary>Finds a task by ID (case-insensitive). Returns null if there is none.</summary>
+    public TaskItem? FindById(string id) =>
+        string.IsNullOrWhiteSpace(id) ? null : _repository.GetById(id.Trim());
+
+    public TaskItem GetById(string id) =>
+        FindById(id) ?? throw new TaskNotFoundException(id?.Trim() ?? string.Empty);
+
+    // ------------------------------------------------------------------ helpers
+
+    private void SaveIfAutoSave()
+    {
+        if (AutoSave)
+            SaveTasks();
+    }
+
+    private string GenerateNextId()
+    {
+        string id;
+        do
+        {
+            id = $"{IdPrefix}{_nextIdNumber++:D4}";
+        } while (_repository.Exists(id));
+        return id;
+    }
+
+    private int HighestIdNumber()
+    {
+        int highest = 0;
+        foreach (TaskItem task in _repository.GetAll())
+        {
+            if (task.Id.StartsWith(IdPrefix, StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(task.Id.AsSpan(IdPrefix.Length), out int number) &&
+                number > highest)
+            {
+                highest = number;
+            }
+        }
+        return highest;
+    }
+}
