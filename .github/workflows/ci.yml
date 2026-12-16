@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore packages
+        run: dotnet restore TaskTracker.sln
+
+      - name: Build all projects
+        run: dotnet build TaskTracker.sln --no-restore --configuration Release
+
+      - name: Run all tests
+        run: >
+          dotnet test TaskTracker.sln --no-build --configuration Release
+          --logger trx --logger "console;verbosity=normal"
+          --results-directory TestResults
+
+      - name: Show results on the run page
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "## Test results"
+            echo "| Total | Passed | Failed |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          shopt -s nullglob
+          files=(TestResults/*.trx)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No test results were produced. Check the build step." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for file in "${files[@]}"; do
+            counters=$(grep -o '<Counters [^>]*' "$file")
+            total=$(sed -E 's/.* total="([0-9]+)".*/\1/' <<< "$counters")
+            passed=$(sed -E 's/.* passed="([0-9]+)".*/\1/' <<< "$counters")
+            failed=$(sed -E 's/.* failed="([0-9]+)".*/\1/' <<< "$counters")
+            echo "| $total | $passed | $failed |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Save the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults/
+          if-no-files-found: warn
