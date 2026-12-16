@@ -2,13 +2,14 @@ using TaskTracker.Algorithms;
 using TaskTracker.Exceptions;
 using TaskTracker.Interfaces;
 using TaskTracker.Models;
+using TaskTracker.Reports;
 using TaskTracker.Sorting;
 
 namespace TaskTracker.Services;
 
 /// <summary>
 /// All the business logic of the tracker: creating, updating, searching,
-/// sorting, loading and saving tasks.
+/// sorting, reporting, loading and saving tasks.
 /// It only depends on interfaces, which are passed in through the constructor
 /// (dependency injection). That is what lets the unit tests swap the real
 /// file storage and logger for in-memory fakes, and fix "today" to a set date.
@@ -192,13 +193,64 @@ public sealed class TaskService
     public List<TaskItem> FilterByStatus(WorkStatus status) =>
         SearchAlgorithms.LinearSearch(_repository.GetAll(), t => t.Status == status);
 
-    // ------------------------------------------------------------------ sort
+    // ------------------------------------------------------------------ sort and report
 
     public List<TaskItem> GetSortedTasks(ISortStrategy<TaskItem> strategy)
     {
         ArgumentNullException.ThrowIfNull(strategy);
         _logger.Info($"Sorted tasks by {strategy.Name} using {strategy.AlgorithmName}.");
         return strategy.Sort(_repository.GetAll());
+    }
+
+    public List<TaskItem> GetOverdueTasks()
+    {
+        DateTime today = Today;
+        List<TaskItem> overdue = SearchAlgorithms.LinearSearch(_repository.GetAll(), t => t.IsOverdue(today));
+        return SortingAlgorithms.MergeSort(overdue, TaskComparisons.ByDueDate);
+    }
+
+    public List<TaskItem> GetUpcomingTasks(int days)
+    {
+        if (days < 0)
+            throw new ArgumentOutOfRangeException(nameof(days), days, "Days must be zero or more.");
+
+        DateTime today = Today;
+        List<TaskItem> upcoming = SearchAlgorithms.LinearSearch(_repository.GetAll(), t => t.IsDueWithin(today, days));
+        return SortingAlgorithms.MergeSort(upcoming, TaskComparisons.ByDueDate);
+    }
+
+    public TaskReport BuildReport(int upcomingDays)
+    {
+        IReadOnlyList<TaskItem> all = _repository.GetAll();
+        var counts = Enum.GetValues<WorkStatus>()
+                         .ToDictionary(status => status, status => all.Count(t => t.Status == status));
+
+        return new TaskReport(_clock(), Today, upcomingDays, all.Count,
+                              GetOverdueTasks(), GetUpcomingTasks(upcomingDays), counts);
+    }
+
+    /// <summary>Builds a report and writes it with the given exporter. Returns the file path.</summary>
+    public string ExportReport(IReportExporter exporter, string directory, int upcomingDays)
+    {
+        ArgumentNullException.ThrowIfNull(exporter);
+        TaskReport report = BuildReport(upcomingDays);
+        string path = Path.Combine(directory,
+            $"task_report_{report.GeneratedAt:yyyyMMdd_HHmmss}.{exporter.FileExtension}");
+
+        try
+        {
+            Directory.CreateDirectory(directory);
+            exporter.Export(report, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Error($"Could not write {exporter.FormatName} report to '{path}': {ex.Message}");
+            throw new DataStoreException($"Could not write the report: {ex.Message}", ex);
+        }
+
+        _logger.Info($"Exported {exporter.FormatName} report to '{path}' " +
+                     $"({report.Overdue.Count} overdue, {report.Upcoming.Count} upcoming).");
+        return path;
     }
 
     // ------------------------------------------------------------------ helpers

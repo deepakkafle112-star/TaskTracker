@@ -3,6 +3,7 @@ using TaskTracker.Interfaces;
 using TaskTracker.Logging;
 using TaskTracker.Models;
 using TaskTracker.Persistence;
+using TaskTracker.Reports;
 using TaskTracker.Services;
 using TaskTracker.Sorting;
 using TaskTracker.UI;
@@ -33,6 +34,12 @@ public static class AppBootstrapper
             new BuiltInDueDateSortStrategy()
         };
 
-        return new ConsoleMenu(service, logger, sortStrategies);
+        var exporters = new List<IReportExporter>
+        {
+            new CsvReportExporter(),
+            new TextReportExporter()
+        };
+
+        return new ConsoleMenu(service, logger, sortStrategies, exporters, AppPaths.ReportsDirectory);
     }
 }
