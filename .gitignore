@@ -12,5 +12,5 @@ riderModule.iml
 TestResults/
 
 # App data (created at run time)
-Data/
-Reports/
+/Data/
+/Reports/
