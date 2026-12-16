@@ -4,6 +4,7 @@ using TaskTracker.Logging;
 using TaskTracker.Models;
 using TaskTracker.Persistence;
 using TaskTracker.Services;
+using TaskTracker.Sorting;
 using TaskTracker.UI;
 
 namespace TaskTracker;
@@ -23,6 +24,15 @@ public static class AppBootstrapper
 
         var service = new TaskService(repository, dataStore, logger, factory);
 
-        return new ConsoleMenu(service, logger);
+        var sortStrategies = new List<ISortStrategy<TaskItem>>
+        {
+            new DueDateSortStrategy(),
+            new PrioritySortStrategy(),
+            new UrgencySortStrategy(() => service.Today),
+            new TitleSortStrategy(),
+            new BuiltInDueDateSortStrategy()
+        };
+
+        return new ConsoleMenu(service, logger, sortStrategies);
     }
 }

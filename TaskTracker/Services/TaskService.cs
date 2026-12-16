@@ -5,8 +5,8 @@ using TaskTracker.Models;
 namespace TaskTracker.Services;
 
 /// <summary>
-/// The business logic of the tracker: creating, updating, deleting,
-/// loading and saving tasks, and giving each task a unique ID.
+/// All the business logic of the tracker: creating, updating,
+/// sorting, loading and saving tasks.
 /// It only depends on interfaces, which are passed in through the constructor
 /// (dependency injection). That is what lets the unit tests swap the real
 /// file storage and logger for in-memory fakes, and fix "today" to a set date.
@@ -83,7 +83,6 @@ public sealed class TaskService
         _logger.Info($"Saved {_repository.Count} task(s) to '{_dataStore.Location}'.");
     }
 
-
     // ------------------------------------------------------------------ create / update / delete
 
     /// <summary>Creates a task with the next free ID (TSK-0001, TSK-0002, ...).</summary>
@@ -154,6 +153,15 @@ public sealed class TaskService
 
     public TaskItem GetById(string id) =>
         FindById(id) ?? throw new TaskNotFoundException(id?.Trim() ?? string.Empty);
+
+    // ------------------------------------------------------------------ sort
+
+    public List<TaskItem> GetSortedTasks(ISortStrategy<TaskItem> strategy)
+    {
+        ArgumentNullException.ThrowIfNull(strategy);
+        _logger.Info($"Sorted tasks by {strategy.Name} using {strategy.AlgorithmName}.");
+        return strategy.Sort(_repository.GetAll());
+    }
 
     // ------------------------------------------------------------------ helpers
 

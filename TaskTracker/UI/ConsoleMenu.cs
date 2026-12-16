@@ -1,7 +1,9 @@
+using TaskTracker.Algorithms;
 using TaskTracker.Exceptions;
 using TaskTracker.Interfaces;
 using TaskTracker.Models;
 using TaskTracker.Services;
+using TaskTracker.Sorting;
 
 namespace TaskTracker.UI;
 
@@ -13,13 +15,16 @@ public sealed class ConsoleMenu
 {
     private readonly TaskService _service;
     private readonly IAppLogger _logger;
+    private readonly IReadOnlyList<ISortStrategy<TaskItem>> _sortStrategies;
     private readonly List<MenuCommand> _commands;
     private bool _running;
 
-    public ConsoleMenu(TaskService service, IAppLogger logger)
+    public ConsoleMenu(TaskService service, IAppLogger logger,
+                       IReadOnlyList<ISortStrategy<TaskItem>> sortStrategies)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _sortStrategies = sortStrategies ?? throw new ArgumentNullException(nameof(sortStrategies));
 
         _commands = new List<MenuCommand>
         {
@@ -28,8 +33,10 @@ public sealed class ConsoleMenu
             new("3", "Update task status", UpdateStatus),
             new("4", "Edit task details", EditTask),
             new("5", "Delete a task", DeleteTask),
-            new("6", "Save now", SaveNow),
-            new("7", "Reload from file", Reload),
+            new("6", "Sort tasks", SortTasks),
+            new("7", "Compare sorting algorithms", CompareSortingAlgorithms),
+            new("8", "Save now", SaveNow),
+            new("9", "Reload from file", Reload),
             new("0", "Exit", () => _running = false, PauseAfter: false)
         };
     }
@@ -153,7 +160,7 @@ public sealed class ConsoleMenu
     private void ViewAllTasks()
     {
         ConsoleUi.Heading("All tasks");
-        ConsoleUi.PrintTaskTable(_service.GetAllTasks(), _service.Today);
+        ConsoleUi.PrintTaskTable(_service.GetSortedTasks(new DueDateSortStrategy()), _service.Today);
     }
 
     private void CreateTask()
@@ -215,6 +222,52 @@ public sealed class ConsoleMenu
         }
         _service.DeleteTask(task.Id);
         ConsoleUi.Success($"{task.Id} deleted.");
+    }
+
+    private void SortTasks()
+    {
+        ConsoleUi.Heading("Sort tasks");
+        for (int i = 0; i < _sortStrategies.Count; i++)
+            Console.WriteLine($"  {i + 1}. {_sortStrategies[i].Name,-36} [{_sortStrategies[i].AlgorithmName}]");
+
+        ISortStrategy<TaskItem> strategy = _sortStrategies[ConsoleInput.ReadInt("Sort by", 1, _sortStrategies.Count) - 1];
+        Console.WriteLine();
+        ConsoleUi.PrintTaskTable(_service.GetSortedTasks(strategy), _service.Today);
+    }
+
+    private void CompareSortingAlgorithms()
+    {
+        ConsoleUi.Heading("Compare sorting algorithms (sort by due date)");
+        IReadOnlyList<TaskItem> tasks = _service.GetAllTasks();
+        if (tasks.Count == 0)
+        {
+            ConsoleUi.Warning("There are no tasks to sort.");
+            return;
+        }
+
+        PrintComparison("Your current tasks", SortBenchmark.Compare(tasks, TaskComparisons.ByDueDate));
+
+        // Repeat the real tasks to make a bigger list, so the difference
+        // between O(n log n) and O(n^2) becomes visible.
+        var larger = new List<TaskItem>();
+        while (larger.Count < 3000)
+            larger.AddRange(tasks);
+        PrintComparison("Your tasks repeated", SortBenchmark.Compare(larger, TaskComparisons.ByDueDate));
+
+        _logger.Info($"Ran sorting comparison on {tasks.Count} and {larger.Count} items.");
+    }
+
+    private static void PrintComparison(string title, SortComparisonResult result)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"{title} - {result.ItemCount} item(s):");
+        foreach (SortTiming timing in result.Timings)
+            Console.WriteLine($"  {timing.Algorithm,-26} {timing.Milliseconds,10:F3} ms");
+
+        if (result.AllResultsMatch)
+            ConsoleUi.Success("  All three algorithms produced the same order.");
+        else
+            ConsoleUi.Error("  The algorithms produced different orders!");
     }
 
     private void SaveNow()
