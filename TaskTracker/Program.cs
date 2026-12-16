@@ -1,7 +1,5 @@
-// Entry point. Keep this file minimal: the menu and logic will live in their own classes.
-using TaskTracker.Interfaces;
-using TaskTracker.Logging;
+using TaskTracker;
 
-Console.WriteLine("Task & Project Tracker");
-FileLogger.Instance.Info("Application started");
-Console.WriteLine($"Log file: {FileLogger.Instance.LogFilePath}");
+// Program.cs is kept minimal on purpose: AppBootstrapper wires the
+// dependencies together and ConsoleMenu runs the application loop.
+AppBootstrapper.Build().Run();
