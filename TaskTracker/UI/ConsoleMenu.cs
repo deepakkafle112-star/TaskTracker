@@ -13,18 +13,25 @@ namespace TaskTracker.UI;
 /// </summary>
 public sealed class ConsoleMenu
 {
+    private const int DefaultUpcomingDays = 7;
+
     private readonly TaskService _service;
     private readonly IAppLogger _logger;
     private readonly IReadOnlyList<ISortStrategy<TaskItem>> _sortStrategies;
+    private readonly IReadOnlyList<IReportExporter> _exporters;
+    private readonly string _reportsDirectory;
     private readonly List<MenuCommand> _commands;
     private bool _running;
 
     public ConsoleMenu(TaskService service, IAppLogger logger,
-                       IReadOnlyList<ISortStrategy<TaskItem>> sortStrategies)
+                       IReadOnlyList<ISortStrategy<TaskItem>> sortStrategies,
+                       IReadOnlyList<IReportExporter> exporters, string reportsDirectory)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _sortStrategies = sortStrategies ?? throw new ArgumentNullException(nameof(sortStrategies));
+        _exporters = exporters ?? throw new ArgumentNullException(nameof(exporters));
+        _reportsDirectory = reportsDirectory;
 
         _commands = new List<MenuCommand>
         {
@@ -35,9 +42,11 @@ public sealed class ConsoleMenu
             new("5", "Delete a task", DeleteTask),
             new("6", "Search tasks", SearchTasks),
             new("7", "Sort tasks", SortTasks),
-            new("8", "Compare sorting algorithms", CompareSortingAlgorithms),
-            new("9", "Save now", SaveNow),
-            new("10", "Reload from file", Reload),
+            new("8", "View overdue and upcoming tasks", ViewOverdueAndUpcoming),
+            new("9", "Export report (CSV and TXT)", ExportReport),
+            new("10", "Compare sorting algorithms", CompareSortingAlgorithms),
+            new("11", "Save now", SaveNow),
+            new("12", "Reload from file", Reload),
             new("0", "Exit", () => _running = false, PauseAfter: false)
         };
     }
@@ -267,6 +276,28 @@ public sealed class ConsoleMenu
         ISortStrategy<TaskItem> strategy = _sortStrategies[ConsoleInput.ReadInt("Sort by", 1, _sortStrategies.Count) - 1];
         Console.WriteLine();
         ConsoleUi.PrintTaskTable(_service.GetSortedTasks(strategy), _service.Today);
+    }
+
+    private void ViewOverdueAndUpcoming()
+    {
+        int days = ConsoleInput.ReadInt("Show tasks due in the next how many days?", 0, 365, DefaultUpcomingDays);
+
+        ConsoleUi.Heading("Overdue tasks");
+        ConsoleUi.PrintTaskTable(_service.GetOverdueTasks(), _service.Today);
+
+        ConsoleUi.Heading($"Due in the next {days} day(s)");
+        ConsoleUi.PrintTaskTable(_service.GetUpcomingTasks(days), _service.Today);
+    }
+
+    private void ExportReport()
+    {
+        ConsoleUi.Heading("Export report");
+        int days = ConsoleInput.ReadInt("Include tasks due in the next how many days?", 0, 365, DefaultUpcomingDays);
+        foreach (IReportExporter exporter in _exporters)
+        {
+            string path = _service.ExportReport(exporter, _reportsDirectory, days);
+            ConsoleUi.Success($"{exporter.FormatName} report saved to {path}");
+        }
     }
 
     private void CompareSortingAlgorithms()
