@@ -1,11 +1,13 @@
+using TaskTracker.Algorithms;
 using TaskTracker.Exceptions;
 using TaskTracker.Interfaces;
 using TaskTracker.Models;
+using TaskTracker.Sorting;
 
 namespace TaskTracker.Services;
 
 /// <summary>
-/// All the business logic of the tracker: creating, updating,
+/// All the business logic of the tracker: creating, updating, searching,
 /// sorting, loading and saving tasks.
 /// It only depends on interfaces, which are passed in through the constructor
 /// (dependency injection). That is what lets the unit tests swap the real
@@ -143,16 +145,52 @@ public sealed class TaskService
         SaveIfAutoSave();
     }
 
-    // ------------------------------------------------------------------ look-up
+    // ------------------------------------------------------------------ search
 
     public IReadOnlyList<TaskItem> GetAllTasks() => _repository.GetAll();
 
-    /// <summary>Finds a task by ID (case-insensitive). Returns null if there is none.</summary>
-    public TaskItem? FindById(string id) =>
-        string.IsNullOrWhiteSpace(id) ? null : _repository.GetById(id.Trim());
+    /// <summary>
+    /// Finds a task by ID with a binary search: the tasks are merge-sorted by ID,
+    /// then the sorted list is halved until the ID is found.
+    /// </summary>
+    public TaskItem? FindById(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return null;
+
+        List<TaskItem> sortedById = SortingAlgorithms.MergeSort(_repository.GetAll(), TaskComparisons.ById);
+        int index = SearchAlgorithms.BinarySearch(sortedById, id.Trim(), t => t.Id, StringComparer.OrdinalIgnoreCase);
+        return index >= 0 ? sortedById[index] : null;
+    }
 
     public TaskItem GetById(string id) =>
         FindById(id) ?? throw new TaskNotFoundException(id?.Trim() ?? string.Empty);
+
+    /// <summary>Linear search for a word in the title, description or assignee (case-insensitive).</summary>
+    public List<TaskItem> SearchByKeyword(string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+            throw new ArgumentException("Enter a word to search for.", nameof(keyword));
+
+        string term = keyword.Trim();
+        return SearchAlgorithms.LinearSearch(_repository.GetAll(), t =>
+            t.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            t.Description.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            t.Assignee.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public List<TaskItem> FilterByAssignee(string assignee)
+    {
+        if (string.IsNullOrWhiteSpace(assignee))
+            throw new ArgumentException("Enter an assignee name.", nameof(assignee));
+
+        string name = assignee.Trim();
+        return SearchAlgorithms.LinearSearch(_repository.GetAll(),
+            t => t.Assignee.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public List<TaskItem> FilterByStatus(WorkStatus status) =>
+        SearchAlgorithms.LinearSearch(_repository.GetAll(), t => t.Status == status);
 
     // ------------------------------------------------------------------ sort
 

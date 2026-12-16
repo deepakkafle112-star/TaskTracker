@@ -33,10 +33,11 @@ public sealed class ConsoleMenu
             new("3", "Update task status", UpdateStatus),
             new("4", "Edit task details", EditTask),
             new("5", "Delete a task", DeleteTask),
-            new("6", "Sort tasks", SortTasks),
-            new("7", "Compare sorting algorithms", CompareSortingAlgorithms),
-            new("8", "Save now", SaveNow),
-            new("9", "Reload from file", Reload),
+            new("6", "Search tasks", SearchTasks),
+            new("7", "Sort tasks", SortTasks),
+            new("8", "Compare sorting algorithms", CompareSortingAlgorithms),
+            new("9", "Save now", SaveNow),
+            new("10", "Reload from file", Reload),
             new("0", "Exit", () => _running = false, PauseAfter: false)
         };
     }
@@ -222,6 +223,39 @@ public sealed class ConsoleMenu
         }
         _service.DeleteTask(task.Id);
         ConsoleUi.Success($"{task.Id} deleted.");
+    }
+
+    private void SearchTasks()
+    {
+        ConsoleUi.Heading("Search tasks");
+        Console.WriteLine("  1. By ID             (binary search)");
+        Console.WriteLine("  2. By keyword        (linear search on title, description, assignee)");
+        Console.WriteLine("  3. By assignee       (linear search)");
+        Console.WriteLine("  4. By status         (linear search)");
+        int choice = ConsoleInput.ReadInt("Search type", 1, 4);
+
+        switch (choice)
+        {
+            case 1:
+                TaskItem task = _service.GetById(ConsoleInput.ReadRequired("Task ID"));
+                ConsoleUi.PrintTaskDetails(task, _service.Today);
+                break;
+            case 2:
+                ShowResults(_service.SearchByKeyword(ConsoleInput.ReadRequired("Keyword")));
+                break;
+            case 3:
+                ShowResults(_service.FilterByAssignee(ConsoleInput.ReadRequired("Assignee")));
+                break;
+            case 4:
+                ShowResults(_service.FilterByStatus(ConsoleInput.ReadEnum<WorkStatus>("Status", s => s.ToDisplayString())));
+                break;
+        }
+    }
+
+    private void ShowResults(IReadOnlyList<TaskItem> results)
+    {
+        Console.WriteLine();
+        ConsoleUi.PrintTaskTable(results, _service.Today);
     }
 
     private void SortTasks()
