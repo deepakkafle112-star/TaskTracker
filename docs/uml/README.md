@@ -25,4 +25,4 @@ These files were generated with AI assistance (Claude) and then reviewed.
 ## Status
 
 The class diagram is the planned design. Built so far: models and interfaces (#4), `FileLogger` and `AppPaths` (#6).
-The other classes are added in later sessions, following the schedule in `WORKLOG.md`.
+The other classes are added in later sessions.

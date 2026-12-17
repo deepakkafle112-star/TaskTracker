@@ -103,4 +103,4 @@ The other two scenarios need the same skills; Scenario 3 gives the most obvious 
 3. Issue #3: draw a sequence diagram for "create a task".
 4. Issue #4: write the model classes and interfaces. Commit after each class or two.
 5. Issue #6: add the TXT logger.
-6. Log every session in `WORKLOG.md` and move the cards on the board.
+6. Move the cards on the board after every session.
