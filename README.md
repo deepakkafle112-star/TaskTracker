@@ -67,8 +67,7 @@ TaskTracker.sln
 ├── docs/
 │   ├── requirements-analysis.md Requirements analysis of the brief
 │   └── uml/                     UML diagrams (Mermaid source and browser viewer)
-├── .github/workflows/ci.yml     Builds the solution and runs the tests on GitHub
-└── WORKLOG.md                   Schedule and log of the work done
+└── .github/workflows/ci.yml     Builds the solution and runs the tests on GitHub
 ```
 
 ## Design choices
