@@ -179,15 +179,15 @@ classDiagram
 
     class TaskItem {
         <<abstract>>
-        -string Id
-        -string Title
-        -string Description
-        -DateTime DueDate
-        -Priority Priority
-        -string Assignee
-        -WorkStatus Status
-        -DateTime CreatedAt
-        -DateTime? CompletedAt
+        +string Id
+        +string Title
+        +string Description
+        +DateTime DueDate
+        +Priority Priority
+        +string Assignee
+        +WorkStatus Status
+        +DateTime CreatedAt
+        +DateTime? CompletedAt
         +TaskKind Kind*
         +string TypeLabel*
         +GetExtraDetails()* string
@@ -200,12 +200,12 @@ classDiagram
     }
     class StandardTask
     class BugTask {
-        -int Severity
+        +int Severity
         +CalculateUrgency(DateTime today) int
         +ChangeSeverity(int severity)
     }
     class FeatureTask {
-        -int StoryPoints
+        +int StoryPoints
     }
     class Priority {
         <<enumeration>>
@@ -305,6 +305,11 @@ classDiagram
     TaskService ..> IReportExporter : uses
     TaskService ..> SearchAlgorithms : uses
     DueDateSortStrategy ..> SortingAlgorithms : uses
+    PrioritySortStrategy ..> SortingAlgorithms : uses
+    UrgencySortStrategy ..> SortingAlgorithms : uses
+    TitleSortStrategy ..> SortingAlgorithms : uses
+    BuiltInDueDateSortStrategy ..> SortingAlgorithms : uses
+    TaskService ..> SortingAlgorithms : uses
     TaskItemFactory ..> TaskItem : creates
     ConsoleMenu --> TaskService
     AppBootstrapper ..> ConsoleMenu : builds
